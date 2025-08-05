@@ -1,24 +1,29 @@
 import express from 'express';
 import {
+  createRoom,
   getRooms,
   getRoom,
-  createRoom,
   updateRoom,
   deleteRoom,
+  assignResident,
 } from '../controllers/room';
 import { protect, authorize } from '../middleware/auth';
 
-const roomRoutes = express.Router();
+const router = express.Router();
 
-roomRoutes
+router
   .route('/')
   .get(getRooms)
-  .post(protect, authorize('pg-owner'), createRoom);
+  .post(protect, authorize('admin'), createRoom);
 
-roomRoutes
+router
   .route('/:id')
   .get(getRoom)
-  .put(protect, authorize('pg-owner'), updateRoom)
-  .delete(protect, authorize('pg-owner'), deleteRoom);
+  .put(protect, authorize('admin'), updateRoom)
+  .delete(protect, authorize('admin'), deleteRoom);
 
-export default roomRoutes;
+router
+  .route('/:id/assign')
+  .post(protect, authorize('admin'), assignResident);
+
+export default router;

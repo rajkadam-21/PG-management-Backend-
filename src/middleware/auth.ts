@@ -3,7 +3,6 @@ import jwt from 'jsonwebtoken';
 import User from '../models/user';
 import AppError from '../utils/error';
 
-// Protect routes
 export const protect = async (
   req: Request & { user?: any },
   res: Response,
@@ -23,7 +22,6 @@ export const protect = async (
   }
 
   try {
-    // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as {
       id: string;
     };
@@ -36,7 +34,6 @@ export const protect = async (
   }
 };
 
-// Grant access to specific roles
 export const authorize = (...roles: string[]) => {
   return (
     req: Request & { user?: any },

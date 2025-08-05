@@ -1,55 +1,30 @@
 import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IRoom extends Document {
-  pg: mongoose.Types.ObjectId;
+  building: mongoose.Types.ObjectId;
   roomNumber: string;
-  sharingType: number; // 1, 2, 3, 4 sharing etc.
-  currentOccupancy: number;
-  maxOccupancy: number;
-  rent: number;
-  amenities: string[];
+  capacity: number;
+  currentOccupants: mongoose.Types.ObjectId[];
+  rent: number; 
   isAvailable: boolean;
+  images: string[];
+  amenities: string[];
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-const roomSchema: Schema = new Schema(
+const RoomSchema: Schema<IRoom> = new Schema(
   {
-    pg: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'PG',
-      required: true,
-    },
-    roomNumber: {
-      type: String,
-      required: [true, 'Please add a room number'],
-    },
-    sharingType: {
-      type: Number,
-      required: [true, 'Please add sharing type'],
-    },
-    currentOccupancy: {
-      type: Number,
-      default: 0,
-    },
-    maxOccupancy: {
-      type: Number,
-      required: [true, 'Please add max occupancy'],
-    },
-    rent: {
-      type: Number,
-      required: [true, 'Please add rent amount'],
-    },
-    amenities: {
-      type: [String],
-      default: [],
-    },
-    isAvailable: {
-      type: Boolean,
-      default: true,
-    },
+    building: { type: mongoose.Schema.Types.ObjectId, ref: 'Building', required: true },
+    roomNumber: { type: String, required: true },
+    capacity: { type: Number, required: true },
+    currentOccupants: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    rent: { type: Number, required: true },
+    isAvailable: { type: Boolean, default: true },
+    images: [{ type: String }],
+    amenities: [{ type: String }],
   },
-  {
-    timestamps: true,
-  }
+  { timestamps: true }
 );
 
-export default mongoose.model<IRoom>('Room', roomSchema);
+export default mongoose.models.Room || mongoose.model<IRoom>('Room', RoomSchema);

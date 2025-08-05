@@ -1,70 +1,29 @@
 import { Request, Response, NextFunction } from 'express';
 import Room from '../models/room';
-import PG from '../models/pg';
+import Building from '../models/buildings';
 import AppError from '../utils/error';
+import User from '../models/user';
 
-// @desc    Get all rooms
-// @route   GET /api/rooms
-// @access  Public
-export const getRooms = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const rooms = await Room.find().populate('pg', 'name address');
-
-    res.status(200).json({
-      success: true,
-      count: rooms.length,
-      data: rooms,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Get single room
-// @route   GET /api/rooms/:id
-// @access  Public
-export const getRoom = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const room = await Room.findById(req.params.id).populate('pg', 'name address');
-
-    if (!room) {
-      return next(new AppError('Room not found', 404));
-    }
-
-    res.status(200).json({
-      success: true,
-      data: room,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Create room
-// @route   POST /api/rooms
-// @access  Private (PG Owner)
 export const createRoom = async (
   req: Request & { user?: any },
   res: Response,
   next: NextFunction
 ) => {
   try {
-    // Check if PG exists and belongs to the user
-    const pg = await PG.findOne({
-      _id: req.body.pg,
-      owner: req.user.id,
-    });
+   
+    if (req.user.role !== 'admin') {
+      return next(new AppError('Not authorized to create rooms', 403));
+    }
 
-    if (!pg) {
-      return next(new AppError('Not authorized to add room to this PG', 401));
+    const existingRoom = await Room.findOne(req.body._id)
+
+    if(existingRoom){
+      return next(new AppError("Room already exists", 400));
+    }
+
+    const building = await Building.findById(req.body.building);
+    if (!building) {
+      return next(new AppError('Building not found', 404));
     }
 
     const room = await Room.create(req.body);
@@ -78,30 +37,41 @@ export const createRoom = async (
   }
 };
 
-// @desc    Update room
-// @route   PUT /api/rooms/:id
-// @access  Private (PG Owner)
-export const updateRoom = async (
-  req: Request & { user?: any },
+export const getRooms = async (
+  req: Request,
   res: Response,
   next: NextFunction
 ) => {
   try {
-    let room = await Room.findById(req.params.id).populate('pg');
+
+    let filter = {};
+    if (req.query.building) {
+      filter = { building: req.query.building };
+    }
+
+    const rooms = await Room.find(filter).populate('building', 'name');
+
+    res.status(200).json({
+      success: true,
+      count: rooms.length,
+      data: rooms,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getRoom = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const room = await Room.findById(req.params.id).populate('building', 'name');
 
     if (!room) {
       return next(new AppError('Room not found', 404));
     }
-
-    // Make sure user is PG owner
-    if ((room.pg as any).owner.toString() !== req.user.id) {
-      return next(new AppError('Not authorized to update this room', 401));
-    }
-
-    room = await Room.findByIdAndUpdate(req.params.id, req.body, {
-      new: true,
-      runValidators: true,
-    });
 
     res.status(200).json({
       success: true,
@@ -112,31 +82,105 @@ export const updateRoom = async (
   }
 };
 
-// @desc    Delete room
-// @route   DELETE /api/rooms/:id
-// @access  Private (PG Owner)
+export const updateRoom = async (
+  req: Request & { user?: any },
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+   
+    if (req.user.role !== 'admin') {
+      return next(new AppError('Not authorized to update rooms', 403));
+    }
+
+    const room = await Room.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!room) {
+      return next(new AppError('Room not found', 404));
+    }
+
+    res.status(200).json({
+      success: true,
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteRoom = async (
   req: Request & { user?: any },
   res: Response,
   next: NextFunction
 ) => {
   try {
-    const room = await Room.findById(req.params.id).populate('pg');
+  
+    if (req.user.role !== 'admin') {
+      return next(new AppError('Not authorized to delete rooms', 403));
+    }
+
+    const room = await Room.findByIdAndDelete(req.params.id);
 
     if (!room) {
       return next(new AppError('Room not found', 404));
     }
 
-    // Make sure user is PG owner
-    if ((room.pg as any).owner.toString() !== req.user.id) {
-      return next(new AppError('Not authorized to delete this room', 401));
-    }
-
-    await Room.findByIdAndDelete(room._id);
-
     res.status(200).json({
       success: true,
       data: {},
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const assignResident = async (
+  req: Request & { user?: any },
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+   
+    if (req.user.role !== 'admin') {
+      return next(new AppError('Not authorized to assign residents', 403));
+    }
+
+    const { userId } = req.body;
+
+    const room = await Room.findById(req.params.id);
+    if (!room) {
+      return next(new AppError('Room not found', 404));
+    }
+
+    
+    if (room.currentOccupants.length >= room.capacity) {
+      return next(new AppError('Room is at full capacity', 400));
+    }
+
+   
+    const user = await User.findById(userId);
+    if (!user) {
+      return next(new AppError('User not found', 404));
+    }
+
+    if (user.room) {
+      return next(new AppError('User is already assigned to a room', 400));
+    }
+
+    room.currentOccupants.push(userId);
+    room.isAvailable = room.currentOccupants.length < room.capacity;
+    await room.save();
+
+
+    user.room = room._id;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      data: room,
     });
   } catch (error) {
     next(error);
