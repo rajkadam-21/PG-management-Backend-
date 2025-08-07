@@ -57,12 +57,10 @@ export const updateUser = async (
   next: NextFunction
 ) => {
   try {
-    // Users can only update their own profile unless admin
     if (req.user.role !== 'admin' && req.user.id !== req.params.id) {
       return next(new AppError('Not authorized to update this user', 403));
     }
 
-    // Prevent role changes for non-admins
     if (req.user.role !== 'admin' && req.body.role) {
       return next(new AppError('Not authorized to change roles', 403));
     }
@@ -91,7 +89,6 @@ export const deleteUser = async (
   next: NextFunction
 ) => {
   try {
-    // Only admin can delete users
     if (req.user.role !== 'admin') {
       return next(new AppError('Not authorized to delete users', 403));
     }
@@ -110,3 +107,15 @@ export const deleteUser = async (
     next(error);
   }
 };
+
+export const passwordChange = async (
+  req: Request & { user?: any },
+  res: Response,
+  next: NextFunction
+) =>{
+try {
+  
+} catch (error) {
+  
+}
+}

@@ -6,8 +6,6 @@ import AppError from '../utils/error';
 import generateToken from '../utils/generateToken';
 
 
-
-// Admin and resident login
 export const login = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { email, password } = req.body;
@@ -19,8 +17,6 @@ console.log(user)
     }
 
     const token = generateToken(user._id);
-
-    // Remove password from output
     user.password = undefined;
 
     res.status(200).json({
@@ -33,32 +29,27 @@ console.log(user)
   }
 };
 
-// Only for admin to register residents
 export const registerResident = async (
   req: Request & { user?: any },
   res: Response,
   next: NextFunction
 ) => {
   try {
-    // Check if requester is admin
     if (req.user.role !== 'admin') {
       return next(new AppError('Not authorized to register users', 403));
     }
 
     const { name, email, contactNumber, room } = req.body;
 
-    // Validate required fields
     if (!name || !email || !contactNumber) {
       return next(new AppError('Please provide name, email and contact number', 400));
     }
 
-    // Check if user already exists
     const userExists = await User.findOne({ email });
     if (userExists) {
       return next(new AppError('User already exists', 400));
     }
 
-    // Create user with contact number as password
     const user = await User.create({
       name,
       email,
@@ -68,7 +59,6 @@ export const registerResident = async (
       room,
     });
 
-    // Generate token for immediate login if needed
     const token = generateToken(user._id);
 
     // Remove password from output
@@ -96,6 +86,44 @@ export const getMe = async (
     res.status(200).json({
       success: true,
       user,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changePassword = async (
+  req: Request & { user?: any },
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+
+    if (!currentPassword || !newPassword) {
+      return next(new AppError('Please provide current and new password', 400));
+    }
+
+    const user = await User.findById(req.user.id).select('+password');
+
+    if (!user) {
+      return next(new AppError('User not found', 404));
+    }
+
+    if (!(await user.matchPassword(currentPassword))) {
+      return next(new AppError('Current password is incorrect', 401));
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    const token = generateToken(user._id);
+
+    res.status(200).json({
+      success: true,
+      token,
+      message: 'Password changed successfully',
     });
   } catch (error) {
     next(error);

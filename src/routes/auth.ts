@@ -1,5 +1,5 @@
 import express from 'express';
-import { login, registerResident, getMe } from '../controllers/auth';
+import { login, registerResident, getMe, changePassword } from '../controllers/auth';
 import { protect, authorize } from '../middleware/auth';
 
 const router = express.Router();
@@ -12,5 +12,6 @@ router.post(
   registerResident
 );
 router.get('/me', protect, getMe);
+router.post('/change-password', protect, changePassword);
 
 export default router;
